@@ -174,16 +174,53 @@ class ArxivPaper:
         prompt_tokens = prompt_tokens[:4000]  # truncate to 4000 tokens
         prompt = enc.decode(prompt_tokens)
         
-        tldr = llm.generate(
-            messages=[
-                {
-                    "role": "system",
-                    "content": "You are an assistant who perfectly summarizes scientific paper, and gives the core idea of the paper to the user.",
-                },
-                {"role": "user", "content": prompt},
-            ]
-        )
-        return tldr
+        # tldr = llm.generate(
+        #     messages=[
+        #         {
+        #             "role": "system",
+        #             "content": "You are an assistant who perfectly summarizes scientific paper, and gives the core idea of the paper to the user.",
+        #         },
+        #         {"role": "user", "content": prompt},
+        #     ]
+        # )
+        # return tldr
+#claude 修改
+        try:
+            tldr = llm.generate(
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "You are an assistant who perfectly summarizes scientific paper, and gives the core idea of the paper to the user.",
+                    },
+                    {"role": "user", "content": prompt},
+                ]
+            )
+        except ValueError as e:
+            if "exceed context window" in str(e):
+                # 如果token数量超限，进一步截断prompt
+                enc = tiktoken.encoding_for_model("gpt-4o")
+                prompt_tokens = enc.encode(prompt)
+                prompt_tokens = prompt_tokens[:2000]  # 进一步缩短到2000 tokens
+                prompt = enc.decode(prompt_tokens)
+                
+                try:
+                    tldr = llm.generate(
+                        messages=[
+                            {
+                                "role": "system", 
+                                "content": "You are an assistant who summarizes papers briefly.",
+                            },
+                            {"role": "user", "content": prompt},
+                        ]
+                    )
+                except:
+                    return "TLDR: Summary unavailable due to content length limitations."
+            else:
+                logger.error(f"Error generating TLDR for {self.arxiv_id}: {e}")
+                return "TLDR: Summary generation failed."
+                #claude修改结束
+
+    
 
     @cached_property
     def affiliations(self) -> Optional[list[str]]:
